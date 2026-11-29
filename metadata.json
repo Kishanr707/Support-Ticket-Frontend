@@ -1,0 +1,6 @@
+{
+  "name": "TriageDesk — Support Ticket Triage",
+  "description": "ML-assisted support ticket submission, human-in-the-loop priority review, and team assignment console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
