@@ -1,13 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, getDefaultRouteForRole, useAuth } from './auth/AuthContext';
 import { ProtectedRoute } from './auth/ProtectedRoute';
-import { AdminUsersPage } from './pages/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyTicketsPage } from './pages/MyTicketsPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ReviewQueuePage } from './pages/ReviewQueuePage';
 import { SubmitTicketPage } from './pages/SubmitTicketPage';
 import { TicketsWorkspacePage } from './pages/TicketsWorkspacePage';
+import { UsersPage } from './pages/UsersPage';
 
 function RootRedirect() {
   const { user } = useAuth();
@@ -69,10 +69,18 @@ export default function App() {
           />
 
           <Route
+            path="/users"
+            element={
+              <ProtectedRoute allowedRoles={['agent', 'admin']}>
+                <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/users"
             element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                <AdminUsersPage />
+              <ProtectedRoute allowedRoles={['agent', 'admin']}>
+                <UsersPage />
               </ProtectedRoute>
             }
           />

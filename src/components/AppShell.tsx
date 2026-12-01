@@ -52,10 +52,10 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['agent', 'admin'],
   },
   {
-    to: '/admin/users',
+    to: '/users',
     label: 'Users',
     icon: Users,
-    roles: ['admin'],
+    roles: ['agent', 'admin'],
   },
 ];
 

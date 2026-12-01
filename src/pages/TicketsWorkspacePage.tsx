@@ -7,8 +7,15 @@ import { AppShell } from '../components/AppShell';
 import { Pagination } from '../components/Pagination';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { TicketDetailDrawer } from '../components/TicketDetailDrawer';
-import { PRIORITIES, Priority, Ticket, User } from '../types/ticket';
 import {
+  DirectoryEntry,
+  PRIORITIES,
+  Priority,
+  Ticket,
+  UserDirectory,
+} from '../types/ticket';
+import {
+  buildDirectoryMap,
   formatConfidence,
   formatLocalDateTime,
   getEffectivePriority,
@@ -26,10 +33,9 @@ interface TicketsWorkspacePageProps {
 
 export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+  const [directory, setDirectory] = useState<UserDirectory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,11 +52,16 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
     try {
       const ticketPromise =
         mode === 'all' ? api.getAllTickets() : api.getAssignedTickets();
-      const usersPromise = isAdmin ? api.getUsers() : Promise.resolve<User[]>([]);
+      const directoryPromise = api.getDirectory().catch(() => null);
 
-      const [ticketRows, userRows] = await Promise.all([ticketPromise, usersPromise]);
+      const [ticketRows, dirData] = await Promise.all([
+        ticketPromise,
+        directoryPromise,
+      ]);
       setTickets(ticketRows);
-      setUsers(userRows);
+      if (dirData) {
+        setDirectory(dirData);
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -60,24 +71,21 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
     } finally {
       setLoading(false);
     }
-  }, [mode, isAdmin]);
+  }, [mode]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
 
-  const usersMap = useMemo(() => {
-    const map = new Map<number, User>();
-    for (const u of users) {
-      map.set(u.id, u);
-    }
-    return map;
-  }, [users]);
-
-  const assignableUsers = useMemo(
-    () => users.filter((u) => u.role === 'agent' || u.role === 'admin'),
-    [users]
+  const usersMap = useMemo<Map<number, DirectoryEntry>>(
+    () => buildDirectoryMap(directory),
+    [directory]
   );
+
+  const assignableUsers = useMemo<DirectoryEntry[]>(() => {
+    if (!directory) return [];
+    return [...directory.admins, ...directory.agents];
+  }, [directory]);
 
   const filteredTickets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

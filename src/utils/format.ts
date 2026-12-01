@@ -1,4 +1,4 @@
-import { Priority } from '../types/ticket';
+import { DirectoryEntry, Priority, UserDirectory } from '../types/ticket';
 
 /**
  * Backend timestamps are UTC ISO strings WITHOUT a timezone suffix.
@@ -49,4 +49,21 @@ export function getEffectivePriority(
   confirmed: Priority | null
 ): Priority {
   return confirmed ?? predicted;
+}
+
+export function buildDirectoryMap(
+  directory: UserDirectory | null
+): Map<number, DirectoryEntry> {
+  const map = new Map<number, DirectoryEntry>();
+  if (!directory) return map;
+  for (const entry of directory.admins) {
+    map.set(entry.id, entry);
+  }
+  for (const entry of directory.agents) {
+    map.set(entry.id, entry);
+  }
+  for (const entry of directory.users) {
+    map.set(entry.id, entry);
+  }
+  return map;
 }

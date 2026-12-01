@@ -3,7 +3,7 @@ import { AlertTriangle, Check, X } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
-import { PRIORITIES, Priority, Ticket, User } from '../types/ticket';
+import { DirectoryEntry, PRIORITIES, Priority, Ticket } from '../types/ticket';
 import {
   formatConfidence,
   formatLocalDateTime,
@@ -13,8 +13,8 @@ import { PriorityBadge } from './PriorityBadge';
 
 interface TicketDetailDrawerProps {
   ticket: Ticket | null;
-  usersMap?: Map<number, User>;
-  assignableUsers?: User[];
+  usersMap?: Map<number, DirectoryEntry>;
+  assignableUsers?: DirectoryEntry[];
   onClose: () => void;
   onTicketUpdated: () => Promise<void> | void;
 }
@@ -56,7 +56,7 @@ export function TicketDetailDrawer({
     }
     const found = usersMap?.get(userId);
     if (found) {
-      return `${found.name} (${found.email})`;
+      return found.email ? `${found.name} (${found.email})` : found.name;
     }
     if (user && user.id === userId) {
       return isAssignment ? 'Assigned to me' : `${user.name} (You)`;
@@ -312,7 +312,8 @@ export function TicketDetailDrawer({
                   <option value="">Unassigned</option>
                   {assignableUsers.map((staff) => (
                     <option key={staff.id} value={String(staff.id)}>
-                      {staff.name} ({staff.role}) — {staff.email}
+                      {staff.name} ({staff.role})
+                      {staff.email ? ` — ${staff.email}` : ''}
                     </option>
                   ))}
                 </select>

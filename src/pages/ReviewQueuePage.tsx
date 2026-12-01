@@ -12,13 +12,24 @@ import { AppShell } from '../components/AppShell';
 import { Pagination } from '../components/Pagination';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { TicketDetailDrawer } from '../components/TicketDetailDrawer';
-import { PRIORITIES, Priority, Ticket } from '../types/ticket';
-import { formatConfidence, formatLocalDateTime } from '../utils/format';
+import {
+  DirectoryEntry,
+  PRIORITIES,
+  Priority,
+  Ticket,
+  UserDirectory,
+} from '../types/ticket';
+import {
+  buildDirectoryMap,
+  formatConfidence,
+  formatLocalDateTime,
+} from '../utils/format';
 
 const PAGE_SIZE = 10;
 
 export function ReviewQueuePage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [directory, setDirectory] = useState<UserDirectory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{
@@ -33,8 +44,14 @@ export function ReviewQueuePage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getReviewQueue();
+      const [data, dirData] = await Promise.all([
+        api.getReviewQueue(),
+        api.getDirectory().catch(() => null),
+      ]);
       setTickets(data);
+      if (dirData) {
+        setDirectory(dirData);
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -66,6 +83,21 @@ export function ReviewQueuePage() {
     () => tickets.find((t) => t.id === selectedTicketId) ?? null,
     [tickets, selectedTicketId]
   );
+
+  const usersMap = useMemo<Map<number, DirectoryEntry>>(
+    () => buildDirectoryMap(directory),
+    [directory]
+  );
+
+  const assignableUsers = useMemo<DirectoryEntry[]>(() => {
+    if (!directory) return [];
+    return [...directory.admins, ...directory.agents];
+  }, [directory]);
+
+  const formatRequester = (userId: number | null): string => {
+    if (userId === null) return 'Legacy ticket';
+    return usersMap.get(userId)?.name ?? `User #${userId}`;
+  };
 
   const handleQuickResolve = async (ticket: Ticket, priority: Priority) => {
     if (savingTicketId !== null) return;
@@ -216,9 +248,7 @@ export function ReviewQueuePage() {
                               v{ticket.version}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>
-                              {ticket.user_id !== null ? `User #${ticket.user_id}` : 'Legacy ticket'}
-                            </span>
+                            <span>{formatRequester(ticket.user_id)}</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">
                               {formatLocalDateTime(ticket.created_at)}
@@ -298,6 +328,8 @@ export function ReviewQueuePage() {
 
       <TicketDetailDrawer
         ticket={selectedTicket}
+        usersMap={usersMap}
+        assignableUsers={assignableUsers}
         onClose={() => setSelectedTicketId(null)}
         onTicketUpdated={loadQueue}
       />

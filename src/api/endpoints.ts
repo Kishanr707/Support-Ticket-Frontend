@@ -6,6 +6,7 @@ import {
   Ticket,
   TokenResponse,
   User,
+  UserDirectory,
 } from '../types/ticket';
 import { apiRequest } from './client';
 
@@ -89,8 +90,8 @@ export const api = {
     });
   },
 
-  getUsers(): Promise<User[]> {
-    return apiRequest<User[]>('/admin/users');
+  getDirectory(): Promise<UserDirectory> {
+    return apiRequest<UserDirectory>('/users/directory');
   },
 
   updateUserRole(userId: number, role: Role): Promise<User> {

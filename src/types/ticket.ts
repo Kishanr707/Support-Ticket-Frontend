@@ -19,6 +19,19 @@ export interface User {
   role: Role;
 }
 
+export interface DirectoryEntry {
+  id: number;
+  name: string;
+  role: Role;
+  email: string | null;
+}
+
+export interface UserDirectory {
+  admins: DirectoryEntry[];
+  agents: DirectoryEntry[];
+  users: DirectoryEntry[];
+}
+
 export interface Ticket {
   id: number;
   ticket_text: string;
