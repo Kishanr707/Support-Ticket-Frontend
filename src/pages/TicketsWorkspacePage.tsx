@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Layers, RefreshCw, Search, UserCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Layers,
+  RefreshCw,
+  Search,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
 import { AppShell } from '../components/AppShell';
+import { DeleteTicketDialog } from '../components/DeleteTicketDialog';
 import { Pagination } from '../components/Pagination';
 import { PriorityBadge } from '../components/PriorityBadge';
 import { TicketDetailDrawer } from '../components/TicketDetailDrawer';
@@ -33,11 +42,16 @@ interface TicketsWorkspacePageProps {
 
 export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [directory, setDirectory] = useState<UserDirectory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'all' | Priority>('all');
@@ -45,6 +59,7 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('all');
   const [page, setPage] = useState(1);
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [ticketToDelete, setTicketToDelete] = useState<Ticket | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -144,6 +159,13 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
     setPage(1);
   }, [searchQuery, priorityFilter, reviewFilter, assignmentFilter, mode]);
 
+  useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil(filteredTickets.length / PAGE_SIZE));
+    if (page > maxPage) {
+      setPage(maxPage);
+    }
+  }, [filteredTickets.length, page]);
+
   const pagedTickets = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
     return filteredTickets.slice(start, start + PAGE_SIZE);
@@ -153,6 +175,15 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
     () => tickets.find((t) => t.id === selectedTicketId) ?? null,
     [tickets, selectedTicketId]
   );
+
+  const handleTicketDeleted = useCallback((deletedId: number) => {
+    setTickets((prev) => prev.filter((t) => t.id !== deletedId));
+    setTicketToDelete(null);
+    setActionNotice({
+      type: 'success',
+      message: `Ticket #${deletedId} deleted.`,
+    });
+  }, []);
 
   const formatStaffCell = (assignedTo: number | null): string => {
     if (assignedTo === null) return 'Unassigned';
@@ -272,6 +303,24 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
           )}
         </div>
 
+        {actionNotice && (
+          <div
+            role={actionNotice.type === 'success' ? 'status' : 'alert'}
+            className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${
+              actionNotice.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-red-200 bg-red-50 text-red-800'
+            }`}
+          >
+            {actionNotice.type === 'success' ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+            )}
+            <span>{actionNotice.message}</span>
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -355,6 +404,9 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
                       <th className="px-4 py-3 font-medium">Requester</th>
                       <th className="px-4 py-3 font-medium">Assignee</th>
                       <th className="px-4 py-3 text-right font-medium">Created</th>
+                      {isAdmin && (
+                        <th className="px-4 py-3 text-right font-medium">Actions</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -398,6 +450,23 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
                           <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-slate-500 whitespace-nowrap">
                             {formatLocalDateTime(ticket.created_at)}
                           </td>
+                          {isAdmin && (
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActionNotice(null);
+                                  setTicketToDelete(ticket);
+                                }}
+                                aria-label={`Delete ticket #${ticket.id}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>Delete</span>
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
@@ -422,6 +491,21 @@ export function TicketsWorkspacePage({ mode }: TicketsWorkspacePageProps) {
         assignableUsers={assignableUsers}
         onClose={() => setSelectedTicketId(null)}
         onTicketUpdated={loadData}
+        onTicketDeleted={handleTicketDeleted}
+        onTicketDeleteError={(message) =>
+          setActionNotice({ type: 'error', message })
+        }
+      />
+
+      <DeleteTicketDialog
+        ticket={ticketToDelete}
+        onClose={() => setTicketToDelete(null)}
+        onDeleted={(deleted) => handleTicketDeleted(deleted.id)}
+        onConflictOrForbidden={async (message) => {
+          setTicketToDelete(null);
+          setActionNotice({ type: 'error', message });
+          await loadData();
+        }}
       />
     </AppShell>
   );

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, X } from 'lucide-react';
+import { AlertTriangle, Check, Trash2, X } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
 import { DirectoryEntry, PRIORITIES, Priority, Ticket } from '../types/ticket';
 import {
+  canDeleteTicket,
   formatConfidence,
   formatLocalDateTime,
   getEffectivePriority,
 } from '../utils/format';
+import { DeleteTicketDialog } from './DeleteTicketDialog';
 import { PriorityBadge } from './PriorityBadge';
 
 interface TicketDetailDrawerProps {
@@ -17,6 +19,8 @@ interface TicketDetailDrawerProps {
   assignableUsers?: DirectoryEntry[];
   onClose: () => void;
   onTicketUpdated: () => Promise<void> | void;
+  onTicketDeleted?: (ticketId: number) => void;
+  onTicketDeleteError?: (message: string) => void;
 }
 
 export function TicketDetailDrawer({
@@ -25,6 +29,8 @@ export function TicketDetailDrawer({
   assignableUsers = [],
   onClose,
   onTicketUpdated,
+  onTicketDeleted,
+  onTicketDeleteError,
 }: TicketDetailDrawerProps) {
   const { user } = useAuth();
   const [selectedPriority, setSelectedPriority] = useState<Priority>('Medium');
@@ -33,6 +39,7 @@ export function TicketDetailDrawer({
   const [savingAssign, setSavingAssign] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (ticket) {
@@ -42,6 +49,7 @@ export function TicketDetailDrawer({
       setSelectedAgentId(ticket.assigned_to !== null ? String(ticket.assigned_to) : '');
       setFeedbackError(null);
       setFeedbackSuccess(null);
+      setConfirmDeleteOpen(false);
     }
   }, [ticket]);
 
@@ -49,6 +57,7 @@ export function TicketDetailDrawer({
 
   const isStaff = user?.role === 'agent' || user?.role === 'admin';
   const isAdmin = user?.role === 'admin';
+  const showDelete = canDeleteTicket(ticket, user);
 
   const formatUserLabel = (userId: number | null, isAssignment = false): string => {
     if (userId === null) {
@@ -329,8 +338,52 @@ export function TicketDetailDrawer({
               </div>
             </div>
           )}
+
+          {/* Delete ticket action */}
+          {showDelete && (
+            <div className="border-t border-slate-200 pt-5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Delete ticket
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Removes this ticket from all active lists.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 whitespace-nowrap"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <DeleteTicketDialog
+        ticket={confirmDeleteOpen ? ticket : null}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onDeleted={(deleted) => {
+          setConfirmDeleteOpen(false);
+          onClose();
+          if (onTicketDeleted) {
+            onTicketDeleted(deleted.id);
+          } else {
+            void onTicketUpdated();
+          }
+        }}
+        onConflictOrForbidden={async (message) => {
+          setConfirmDeleteOpen(false);
+          setFeedbackError(message);
+          onTicketDeleteError?.(message);
+          await onTicketUpdated();
+        }}
+      />
     </div>
   );
 }

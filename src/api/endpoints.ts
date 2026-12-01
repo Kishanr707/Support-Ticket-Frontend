@@ -114,4 +114,11 @@ export const api = {
       },
     });
   },
+
+  deleteTicket(ticketId: number, version: number): Promise<void> {
+    const params = new URLSearchParams({ version: String(version) });
+    return apiRequest<void>(`/tickets/${ticketId}?${params.toString()}`, {
+      method: 'DELETE',
+    });
+  },
 };

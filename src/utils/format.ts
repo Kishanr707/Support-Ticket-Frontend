@@ -1,4 +1,4 @@
-import { DirectoryEntry, Priority, UserDirectory } from '../types/ticket';
+import { DirectoryEntry, Priority, Ticket, User, UserDirectory } from '../types/ticket';
 
 /**
  * Backend timestamps are UTC ISO strings WITHOUT a timezone suffix.
@@ -66,4 +66,14 @@ export function buildDirectoryMap(
     map.set(entry.id, entry);
   }
   return map;
+}
+
+export function canDeleteTicket(ticket: Ticket, currentUser: User | null): boolean {
+  if (!currentUser) return false;
+  if (currentUser.role === 'admin') return true;
+  return (
+    ticket.user_id === currentUser.id &&
+    ticket.confirmed_priority === null &&
+    ticket.assigned_to === null
+  );
 }

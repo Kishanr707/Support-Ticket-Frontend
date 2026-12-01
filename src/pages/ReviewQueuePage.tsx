@@ -332,6 +332,16 @@ export function ReviewQueuePage() {
         assignableUsers={assignableUsers}
         onClose={() => setSelectedTicketId(null)}
         onTicketUpdated={loadQueue}
+        onTicketDeleted={(deletedId) => {
+          setTickets((prev) => prev.filter((t) => t.id !== deletedId));
+          setActionNotice({
+            type: 'success',
+            message: `Ticket #${deletedId} deleted.`,
+          });
+        }}
+        onTicketDeleteError={(message) =>
+          setActionNotice({ type: 'error', message })
+        }
       />
     </AppShell>
   );
