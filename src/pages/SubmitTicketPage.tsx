@@ -17,6 +17,7 @@ export function SubmitTicketPage() {
   // Synchronous double-click guard and persistent idempotency key for retries.
   const inFlightRef = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+  const lastTextRef = useRef<string | null>(null);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setTicketText(e.target.value);
@@ -33,8 +34,9 @@ export function SubmitTicketPage() {
       return;
     }
 
-    if (!idempotencyKeyRef.current) {
+          if (!idempotencyKeyRef.current || lastTextRef.current !== trimmed) {
       idempotencyKeyRef.current = crypto.randomUUID();
+      lastTextRef.current = trimmed;
     }
 
     inFlightRef.current = true;
@@ -59,11 +61,12 @@ export function SubmitTicketPage() {
     }
   };
 
-  const handleReset = () => {
+    const handleReset = () => {
     setTicketText('');
     setResult(null);
     setError(null);
     idempotencyKeyRef.current = null;
+    lastTextRef.current = null;
   };
 
   const confidencePercent = result
